@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sigma Mines</title>
+  <style>
+    :root {
+      --field-bg: #0a1a3a;
+      --cell-bg: #7ec9ff;
+      --cell-border: #5aa8d7;
+      --panel-bg: rgba(5, 24, 60, 0.95);
+      --button-bg: #2575d2;
+      --button-hover: #1a5db1;
+      --text: #f4f9ff;
+      --green: #7cf06a;
+      --danger: #ff6b6b;
+      --white: #eff7ff;
+      --cell-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      background: linear-gradient(180deg, #130c2e 0%, #071236 100%);
+      color: var(--text);
+      padding: 20px;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .board-panel,
+    .side-panel {
+      background: var(--panel-bg);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--cell-shadow);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .board-panel {
+      padding: 15px;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      font-size: 1.4rem;
+      letter-spacing: 0.03em;
+      color: var(--white);
+    }
+
+    .status-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 12px 14px;
+      min-width: 220px;
+    }
+
+    .token-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #99e6ff, #2c88ff);
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .token-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .token-picture {
+      display: none;
+    }
+
+    .status-text {
+      display: grid;
+      gap: 4px;
+      line-height: 1.1;
+    }
+
+    .status-text .value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .change-text {
+      font-size: 0.95rem;
+    }
+
+    .change-text.gain {
+      color: var(--green);
+    }
+
+    .change-text.loss {
+      color: var(--danger);
+    }
+
+    .multiplier-box {
+      width: fit-content;
+      margin: 0 auto 16px;
+      text-align: center;
+      padding: 12px 22px;
+      border-radius: 18px;
+      background: rgba(35, 112, 48, 0.18);
+      border: 1px solid rgba(124, 240, 106, 0.35);
+      animation: pulse 0.3s ease-out;
+    }
+
+    .multiplier-box.animate {
+      transform: scale(1.08);
+      animation: pulse 0.25s ease-out;
+    }
+
+    .multiplier-label {
+      font-size: 0.9rem;
+      color: #c6f3c7;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .multiplier-value {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--green);
+      text-shadow: 0 0 18px rgba(124, 240, 106, 0.35);
+    }
+
+    .field-wrapper {
+      padding: 15px;
+      background: rgba(10, 26, 58, 0.94);
+      border-radius: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 660px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(34px, 1fr));
+      grid-template-rows: repeat(15, minmax(34px, 1fr));
+      gap: 2px;
+      width: 100%;
+      max-width: 600px;
+      aspect-ratio: 1 / 1;
+      background: #0d1c42;
+      padding: 15px;
+      border-radius: 22px;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.3);
+    }
+
+    .cell {
+      background: var(--cell-bg);
+      border: 1px solid var(--cell-border);
+      border-radius: 8px;
+      box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: #08406f;
+      font-weight: 700;
+      position: relative;
+      user-select: none;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .cell:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .cell.revealed {
+      background: rgba(255, 255, 255, 0.95);
+      color: #222;
+      box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.12);
+      cursor: default;
+    }
+
+    .cell.bomb {
+      background: #ffdddf;
+      color: #9b2626;
+    }
+
+    .cell.diamond {
+      background: #e4f9ff;
+      color: #1c5380;
+    }
+
+    .cell-icon {
+      font-size: 0.95rem;
+    }
+
+    .controls {
+      margin-top: 18px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .controls button {
+      width: 100%;
+      max-width: 260px;
+      padding: 16px 20px;
+      border: none;
+      border-radius: 16px;
+      background: var(--button-bg);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.22);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .controls button:hover {
+      background: var(--button-hover);
+      transform: translateY(-1px);
+    }
+
+    .side-panel {
+      display: grid;
+      grid-template-rows: auto auto;
+      gap: 18px;
+    }
+
+    .bet-block,
+    .info-block {
+      background: rgba(12, 28, 62, 0.96);
+      border-radius: 20px;
+      padding: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .block-title {
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      color: #c9d9ff;
+    }
+
+    .bet-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .bet-row button {
+      background: rgba(37, 117, 210, 0.9);
+      border-radius: 14px;
+      padding: 14px;
+      color: #fff;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .bet-row button:hover {
+      background: rgba(27, 92, 171, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .bet-input {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .bet-input:focus {
+      border-color: rgba(124, 240, 106, 0.55);
+      box-shadow: 0 0 0 4px rgba(124, 240, 106, 0.12);
+    }
+
+    .result-log {
+      display: grid;
+      gap: 10px;
+      margin-top: 4px;
+      min-height: 100px;
+      color: var(--text);
+    }
+
+    .result-line {
+      font-size: 0.95rem;
+      line-height: 1.4;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .result-line span {
+      font-weight: 700;
+    }
+
+    .result-line.positive {
+      color: #bdf7c3;
+    }
+
+    .result-line.negative {
+      color: #ffb3b3;
+    }
+
+    .explosion {
+      position: absolute;
+      width: 70px;
+      height: 70px;
+      background: radial-gradient(circle at 50% 40%, rgba(255, 178, 60, 0.98), rgba(255, 0, 0, 0.8) 55%, rgba(0, 0, 0, 0) 75%);
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.8);
+      animation: shake 1s ease-in-out 0.4s forwards;
+      z-index: 10;
+    }
+
+    .explosion.visible {
+      opacity: 1;
+    }
+
+    @keyframes shake {
+      0% { transform: translate(-50%, -50%) scale(1.2) rotate(0deg); }
+      10% { transform: translate(calc(-50% + 4px), -50%) scale(1.25) rotate(2deg); }
+      20% { transform: translate(calc(-50% - 4px), -50%) scale(1.18) rotate(-2deg); }
+      30% { transform: translate(calc(-50% + 5px), -50%) scale(1.22) rotate(1deg); }
+      40% { transform: translate(calc(-50% - 5px), -50%) scale(1.16) rotate(-1deg); }
+      50% { transform: translate(-50%, -50%) scale(1.2) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) scale(0.95) rotate(0deg); opacity: 0; }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @media (max-width: 960px) {
+      .game-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .side-panel {
+        order: -1;
+      }
+    }
+
+    .extras-shell {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .cases-panel,
+    .inventory-panel {
+      background: rgba(5, 24, 60, 0.95);
+      border-radius: 22px;
+      padding: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--cell-shadow);
+    }
+
+    .cases-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .case-card,
+    .inventory-item {
+      background: rgba(20, 44, 92, 0.96);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .case-title,
+    .inventory-item-title {
+      font-weight: 700;
+      color: #e7f4ff;
+    }
+
+    .case-image,
+    .inventory-image {
+      width: 100%;
+      height: 140px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .case-cost,
+    .inventory-item-details {
+      font-size: 0.95rem;
+      color: #c9d9ff;
+    }
+
+    .case-contents {
+      display: grid;
+      gap: 8px;
+    }
+
+    .case-contents-row,
+    .inventory-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-contents-card,
+    .inventory-item {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px;
+      border-radius: 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .case-content-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .case-content-row img,
+    .inventory-item img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .case-open-button,
+    .inventory-action {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 14px;
+      background: rgba(37, 117, 210, 0.92);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .case-open-button:hover,
+    .inventory-action:hover {
+      background: rgba(27, 92, 171, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .inventory-controls {
+      justify-content: flex-end;
+    }
+
+    @media (max-width: 960px) {
+      .extras-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .field-grid {
+        max-width: 100%;
+      }
+
+      .status-box {
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <section class="board-panel">
+      <div class="header-row">
+        <div class="title">SIGMA MINES</div>
+        <div class="status-box">
+          <div class="token-icon">
+            <img class="token-image" src="SIGMA.jpeg" alt="Sigma coin" />
+          </div>
+          <div class="status-text">
+            <div class="value" id="sigmaValue">100</div>
+            <div class="change-text" id="sigmaChange">+0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="multiplier-box" id="multiplierBox">
+        <div class="multiplier-label">CURRENT MULTIPLIER</div>
+        <div class="multiplier-value" id="multiplierValue">1.00x</div>
+      </div>
+
+      <div class="field-wrapper">
+        <div class="field-grid" id="fieldGrid"></div>
+      </div>
+
+      <div class="controls">
+        <button id="startButton">Start Game</button>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="bet-block">
+        <div class="block-title">Bet Control</div>
+        <input id="betInput" class="bet-input" type="number" min="1" step="1" value="10" />
+        <div class="bet-row" style="margin-top: 14px;">
+          <button id="halfBet">Half Bet</button>
+          <button id="maxBet">Max Bet</button>
+        </div>
+      </div>
+
+      <div class="info-block">
+        <div class="block-title">Game Log</div>
+        <div class="result-log" id="resultLog"></div>
+      </div>
+      <div class="info-block" style="margin-top: 18px;">
+        <div class="block-title">Social Feed</div>
+        <div class="result-log" id="socialLog"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="extras-shell">
+    <section class="cases-panel">
+      <div class="block-title">Cases</div>
+      <div class="cases-grid" id="casesGrid"></div>
+    </section>
+
+    <section class="inventory-panel">
+      <div class="block-title">Inventory</div>
+      <div class="result-log" id="inventoryList"></div>
+    </section>
+  </div>
+
+  <script>
+    const GRID_SIZE = 15;
+    const BOMB_CHANCE = 0.42;
+    const DIAMOND_CHANCE = 0.04;
+    const INITIAL_SIGMA = 100;
+
+    const fieldGrid = document.getElementById("fieldGrid");
+    const startButton = document.getElementById("startButton");
+    const multiplierValue = document.getElementById("multiplierValue");
+    const multiplierBox = document.getElementById("multiplierBox");
+    const sigmaValueEl = document.getElementById("sigmaValue");
+    const sigmaChangeEl = document.getElementById("sigmaChange");
+    const betInput = document.getElementById("betInput");
+    const resultLog = document.getElementById("resultLog");
+    const socialLog = document.getElementById("socialLog");
+    const halfBet = document.getElementById("halfBet");
+    const maxBet = document.getElementById("maxBet");
+
+    let sigmaPoints = INITIAL_SIGMA;
+    let currentMultiplier = 1.0;
+    let activeGame = false;
+    let currentBet = 10;
+    let cells = [];
+    let explosionTimer = null;
+    let boardResetTimer = null;
+    let socialTimer = null;
+
+    const SOCIAL_NAMES = ["Alex", "Mia", "Leo", "Zara", "Kai", "Nina", "Jax", "Luna", "Rory", "Ivy"];
+
+    const CASES = [
+      {
+        id: "case100",
+        label: "100 σ Case",
+        cost: 100,
+        image: "CASE_IMAGE_100.jpeg",
+        contents: [
+          { name: "10 SigmaCoins item", value: 10, image: "CASECONTAINS_100_10.png", weight: 50 },
+          { name: "50 SigmaCoins item", value: 50, image: "CASECONTAINS_100_50.png", weight: 30 },
+          { name: "100 SigmaCoins item", value: 100, image: "CASECONTAINS_100_100.png", weight: 15 },
+          { name: "1000 SigmaCoins item", value: 1000, image: "CASECONTAINS_100_1000.png", weight: 5 }
+        ]
+      },
+      {
+        id: "case1000",
+        label: "1000 σ Case",
+        cost: 1000,
+        image: "CASE_IMAGE_1000.jpeg",
+        contents: [
+          { name: "100 SigmaCoins item", value: 100, image: "CASECONTAINS_1000_100.png", weight: 40 },
+          { name: "300 SigmaCoins item", value: 300, image: "CASECONTAINS_1000_300.png", weight: 30 },
+          { name: "1000 SigmaCoins item", value: 1000, image: "CASECONTAINS_1000_1000.png", weight: 20 },
+          { name: "12000 SigmaCoins item", value: 12000, image: "CASECONTAINS_1000_12000.png", weight: 10 }
+        ]
+      },
+      {
+        id: "case2500",
+        label: "2500 σ Case",
+        cost: 2500,
+        image: "CASE_IMAGE_2500.jpeg",
+        contents: [
+          { name: "1000 SigmaCoins item", value: 1000, image: "CASECONTAINS_2500_1000.png", weight: 45 },
+          { name: "1500 SigmaCoins item", value: 1500, image: "CASECONTAINS_2500_1500.png", weight: 30 },
+          { name: "3000 SigmaCoins item", value: 3000, image: "CASECONTAINS_2500_3000.png", weight: 15 },
+          { name: "25000 SigmaCoins item", value: 25000, image: "CASECONTAINS_2500_25000.png", weight: 10 }
+        ]
+      },
+      {
+        id: "case1000000",
+        label: "1000000 σ Case",
+        cost: 1000000,
+        image: "CASE_IMAGE_1000000.jpeg",
+        contents: [
+          { name: "10 SigmaCoins item", value: 10, image: "CASECONTAINS_1000000_10.png", weight: 45 },
+          { name: "100 SigmaCoins item", value: 100, image: "CASECONTAINS_1000000_100.png", weight: 35 },
+          { name: "1000000000 SigmaCoins item", value: 1000000000, image: "CASECONTAINS_1000000_1000000000.png", weight: 20 }
+        ]
+      }
+    ];
+
+    const casesGrid = document.getElementById("casesGrid");
+    const inventoryList = document.getElementById("inventoryList");
+    let inventoryItems = [];
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function randomRange(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function formatSocialAmount(value) {
+      return value.toLocaleString();
+    }
+
+
+    function appendGameLog(message, type = "") {
+      const line = document.createElement("div");
+      line.className = `result-line ${type}`.trim();
+      line.innerHTML = message;
+      resultLog.prepend(line);
+      while (resultLog.children.length > 8) {
+        resultLog.removeChild(resultLog.lastChild);
+      }
+    }
+
+    function appendSocialMessage(message) {
+      const line = document.createElement("div");
+      line.className = "result-line";
+      line.innerHTML = message;
+      socialLog.prepend(line);
+      while (socialLog.children.length > 8) {
+        socialLog.removeChild(socialLog.lastChild);
+      }
+    }
+
+    function scheduleSocialMessage() {
+      const delay = randomRange(20, 40) * 1000;
+      socialTimer = setTimeout(() => {
+        const name = SOCIAL_NAMES[randomRange(0, SOCIAL_NAMES.length - 1)];
+        const isWin = Math.random() < 0.18;
+        const base = Math.max(1, sigmaPoints);
+        const lossAmount = Math.max(50, Math.round(base * (5 + Math.random() * 0.2)));
+        const winAmount = Math.max(5, Math.round(base * (0.1 + Math.random() * 0.02)));
+        if (isWin) {
+          appendSocialMessage(`<strong>${name}</strong> just won <strong>${formatSocialAmount(winAmount)} σ</strong> in a lucky streak.`);
+        } else {
+          appendSocialMessage(`<strong>${name}</strong> lost <strong>${formatSocialAmount(lossAmount)} σ</strong> in a bad mine run.`);
+        }
+        scheduleSocialMessage();
+      }, delay);
+    }
+
+    function formatNumber(value, digits = 2) {
+      return parseFloat(value.toFixed(digits));
+    }
+
+    function createGrid() {
+      fieldGrid.innerHTML = "";
+      cells = [];
+      for (let index = 0; index < GRID_SIZE * GRID_SIZE; index += 1) {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cell";
+        cell.dataset.index = index;
+        cell.addEventListener("click", handleCellClick);
+        fieldGrid.appendChild(cell);
+        cells.push({ element: cell, state: "hidden" });
+      }
+    }
+
+    function resetGame() {
+      activeGame = false;
+      currentMultiplier = 1.0;
+      updateMultiplierDisplay(false);
+      startButton.textContent = "Start Game";
+      fieldGrid.querySelectorAll(".cell").forEach((cell) => {
+        cell.className = "cell";
+        cell.disabled = true;
+        cell.textContent = "";
+      });
+      cells.forEach((entry) => {
+        entry.state = "hidden";
+      });
+    }
+
+    function enableCells(enabled) {
+      fieldGrid.querySelectorAll(".cell").forEach((cell) => {
+        cell.disabled = !enabled;
+      });
+    }
+
+    function appendLog(message, type = "") {
+      appendGameLog(message, type);
+    }
+
+    function updateSigmaDisplay(delta = 0) {
+      sigmaValueEl.textContent = sigmaPoints;
+      if (delta === 0) {
+        sigmaChangeEl.textContent = "+0";
+        sigmaChangeEl.className = "change-text";
+      } else {
+        const sign = delta > 0 ? "+" : "";
+        sigmaChangeEl.textContent = `${sign}${delta}`;
+        sigmaChangeEl.className = `change-text ${delta > 0 ? "gain" : "loss"}`;
+      }
+    }
+
+    function updateMultiplierDisplay(animate = true) {
+      multiplierValue.textContent = `${formatNumber(currentMultiplier, 2)}x`;
+      if (animate) {
+        multiplierBox.classList.add("animate");
+        setTimeout(() => multiplierBox.classList.remove("animate"), 260);
+      }
+    }
+
+    function pickCaseReward(caseData) {
+      const totalWeight = caseData.contents.reduce((sum, entry) => sum + entry.weight, 0);
+      let roll = randomRange(1, totalWeight);
+      for (const entry of caseData.contents) {
+        roll -= entry.weight;
+        if (roll <= 0) {
+          return entry;
+        }
+      }
+      return caseData.contents[caseData.contents.length - 1];
+    }
+
+    function addToInventory(reward) {
+      const inventoryId = `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      inventoryItems.push({
+        id: inventoryId,
+        name: reward.name,
+        value: reward.value,
+        image: reward.image,
+        locked: false
+      });
+      renderInventory();
+      appendGameLog(`<span>Added to inventory:</span> <strong>${reward.name}</strong>.`, "positive");
+    }
+
+    function toggleInventoryLock(itemId) {
+      inventoryItems = inventoryItems.map((item) =>
+        item.id === itemId ? { ...item, locked: !item.locked } : item
+      );
+      renderInventory();
+    }
+
+    function sellInventoryItem(itemId) {
+      const itemIndex = inventoryItems.findIndex((item) => item.id === itemId);
+      if (itemIndex === -1) return;
+      const item = inventoryItems[itemIndex];
+      if (item.locked) {
+        appendGameLog(`<span>Item locked:</span> ${item.name} cannot be sold.`, "negative");
+        return;
+      }
+      inventoryItems.splice(itemIndex, 1);
+      sigmaPoints += item.value;
+      updateSigmaDisplay(item.value);
+      renderInventory();
+      appendGameLog(`<span>Sold item:</span> <strong>${item.name}</strong> for ${item.value} σ.`, "positive");
+    }
+
+    function renderInventory() {
+      inventoryList.innerHTML = "";
+      if (inventoryItems.length === 0) {
+        const emptyLine = document.createElement("div");
+        emptyLine.className = "result-line";
+        emptyLine.textContent = "Inventory is empty.";
+        inventoryList.appendChild(emptyLine);
+        return;
+      }
+      inventoryItems.forEach((item) => {
+        const itemCard = document.createElement("div");
+        itemCard.className = "inventory-item";
+
+        itemCard.innerHTML = `
+          <div class="inventory-item-title">${item.name}</div>
+          <img class="inventory-image" src="${item.image}" alt="${item.name}" />
+          <div class="inventory-item-details">Value: ${item.value} σ</div>
+          <div class="inventory-controls">
+            <button class="inventory-action" data-action="lock" data-id="${item.id}">${item.locked ? "Unlock" : "Lock"}</button>
+            <button class="inventory-action" data-action="sell" data-id="${item.id}">Sell</button>
+          </div>
+        `;
+
+        itemCard.querySelectorAll(".inventory-action").forEach((button) => {
+          button.addEventListener("click", () => {
+            const action = button.dataset.action;
+            const id = button.dataset.id;
+            if (action === "lock") toggleInventoryLock(id);
+            if (action === "sell") sellInventoryItem(id);
+          });
+        });
+
+        inventoryList.appendChild(itemCard);
+      });
+    }
+
+    function renderCases() {
+      casesGrid.innerHTML = "";
+      CASES.forEach((caseData) => {
+        const card = document.createElement("div");
+        card.className = "case-card";
+        card.innerHTML = `
+          <div class="case-title">${caseData.label}</div>
+          <img class="case-image" src="${caseData.image}" alt="${caseData.label}" />
+          <div class="case-cost">Cost: ${caseData.cost} σ</div>
+          <div class="case-contents">
+            ${caseData.contents
+              .map(
+                (entry) =>
+                  `<div class="case-content-row"><img src="${entry.image}" alt="${entry.name}" /><span>${entry.name}</span><strong>${entry.value} σ</strong></div>`
+              )
+              .join("")}
+          </div>
+          <button class="case-open-button" type="button">Open Case</button>
+        `;
+
+        card.querySelector(".case-open-button").addEventListener("click", () => {
+          if (sigmaPoints < caseData.cost) {
+            appendGameLog(`<span>Not enough sigma points.</span> You need ${caseData.cost} σ to open this case.`, "negative");
+            return;
+          }
+          sigmaPoints -= caseData.cost;
+          updateSigmaDisplay(-caseData.cost);
+          const reward = pickCaseReward(caseData);
+          addToInventory(reward);
+          appendGameLog(`<span>Opened ${caseData.label}.</span> Received <strong>${reward.name}</strong>.`, "positive");
+        });
+
+        casesGrid.appendChild(card);
+      });
+    }
+
+    function setBombEffect(cell) {
+      cell.classList.add("bomb", "revealed");
+      cell.textContent = "💣";
+      const explosion = document.createElement("div");
+      explosion.className = "explosion";
+      cell.appendChild(explosion);
+      requestAnimationFrame(() => {
+        explosion.classList.add("visible");
+      });
+      clearTimeout(explosionTimer);
+      explosionTimer = setTimeout(() => {
+        explosion.remove();
+      }, 1400);
+    }
+
+    function revealDiamond(cell, multiplier) {
+      cell.classList.add("diamond", "revealed");
+      cell.textContent = `♦ ${formatNumber(multiplier, 1)}x`;
+    }
+
+    function revealSafe(cell) {
+      cell.classList.add("revealed");
+      cell.textContent = "✔";
+    }
+
+    function handleCellClick(event) {
+      if (!activeGame) return;
+      const cell = event.currentTarget;
+      const index = Number(cell.dataset.index);
+      if (cells[index].state !== "hidden") return;
+      const random = Math.random();
+      if (random < BOMB_CHANCE) {
+        cells[index].state = "bomb";
+        setBombEffect(cell);
+        sigmaPoints -= currentBet;
+        sigmaPoints = Math.max(0, sigmaPoints);
+        updateSigmaDisplay(-currentBet);
+        appendLog(`<span>Bomb hit!</span> Lost <strong>${currentBet} σ</strong>.`, "negative");
+        activeGame = false;
+        startButton.textContent = "Start Game";
+        enableCells(false);
+        setTimeout(resetGame, 300);
+        return;
+      }
+
+      if (random < BOMB_CHANCE + DIAMOND_CHANCE) {
+        const diamondMultiplier = formatNumber(2 + Math.random() * 3, 2);
+        cells[index].state = "diamond";
+        revealDiamond(cell, diamondMultiplier);
+        currentMultiplier *= diamondMultiplier;
+        currentMultiplier = clamp(currentMultiplier, 1, 9999);
+        updateMultiplierDisplay(true);
+        appendSocialMessage(`<span>Diamond!</span> Multiplier x${diamondMultiplier} applied.`);
+      } else {
+        cells[index].state = "safe";
+        revealSafe(cell);
+        const increment = 0.1 + Math.random() * 0.4;
+        currentMultiplier += increment;
+        currentMultiplier = clamp(currentMultiplier, 1, 9999);
+        updateMultiplierDisplay(true);
+      }
+    }
+
+    function startGame() {
+      const betValue = Number(betInput.value);
+      if (!betValue || betValue < 1) {
+        appendSocialMessage("Enter a valid bet amount.");
+        return;
+      }
+      if (betValue > sigmaPoints) {
+        appendSocialMessage("Bet exceeds available sigma points.");
+        return;
+      }
+      currentBet = betValue;
+      currentMultiplier = 1.0;
+      activeGame = true;
+      updateMultiplierDisplay(false);
+      enableCells(true);
+      startButton.textContent = "End Game";
+      appendSocialMessage(`<span>Game started.</span> Bet <strong>${currentBet} σ</strong>.`);
+    }
+
+    function endGame() {
+      const earned = Math.round(currentBet * (currentMultiplier - 1));
+      if (earned > 0) {
+        sigmaPoints += earned;
+        appendLog(`<span>Game ended.</span> You earned <strong>+${earned} σ</strong>.`, "positive");
+        updateSigmaDisplay(earned);
+      } else {
+        appendLog(`<span>Game ended.</span> No earnings this round.`, "negative");
+        updateSigmaDisplay(0);
+      }
+      activeGame = false;
+      startButton.textContent = "Start Game";
+      enableCells(false);
+      setTimeout(resetGame, 300);
+    }
+
+    startButton.addEventListener("click", () => {
+      if (!activeGame) {
+        startGame();
+      } else {
+        endGame();
+      }
+    });
+
+    halfBet.addEventListener("click", () => {
+      const value = Math.max(1, Math.floor(sigmaPoints / 2));
+      betInput.value = value;
+    });
+
+    maxBet.addEventListener("click", () => {
+      betInput.value = Math.max(1, sigmaPoints);
+    });
+
+    createGrid();
+    resetGame();
+    updateSigmaDisplay(0);
+    renderCases();
+    renderInventory();
+    scheduleSocialMessage();
+  </script>
+</body>
+</html>
